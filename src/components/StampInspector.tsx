@@ -37,8 +37,11 @@ export function StampInspector({ stamp }: { stamp: PublicRateStampView }) {
     setIsVerifying(true);
     setReverifyError(null);
     try {
+      const token = new URLSearchParams(window.location.search).get("d") || undefined;
       const res = await fetch(`/api/stamps/${encodeURIComponent(stamp.stampId)}/verify`, {
         method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token }),
       });
       const data = await res.json();
       if (!res.ok) {

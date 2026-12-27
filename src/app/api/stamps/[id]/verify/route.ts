@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { reverifyStoredAttestation } from "@/lib/primus";
 import { checkReverifyRateLimit, getClientIpFromHeaders } from "@/lib/rate-limit";
 import { getStampById, isValidStampIdFormat, recordReverificationResult } from "@/lib/store";
+import { decodeAndVerifyStampToken } from "@/lib/token";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -30,7 +31,22 @@ export async function POST(
     );
   }
 
-  const record = await getStampById(id);
+  let bodyToken: string | undefined;
+  try {
+    const body = (await request.json()) as { token?: unknown } | null;
+    if (body && typeof body.token === "string" && body.token.length > 0) {
+      bodyToken = body.token;
+    }
+  } catch {
+    // Empty or non-JSON body is fine
+  }
+
+  let record = await getStampById(id);
+  const fromStore = Boolean(record);
+  if (!record && bodyToken) {
+    record = await decodeAndVerifyStampToken(bodyToken, id);
+  }
+
   if (!record) {
     return NextResponse.json({ error: "RateStamp not found." }, { status: 404 });
   }
@@ -38,7 +54,9 @@ export async function POST(
   const result = await reverifyStoredAttestation(record);
   const checkedAt = new Date().toISOString();
 
-  await recordReverificationResult(id, result.valid, checkedAt);
+  if (fromStore) {
+    await recordReverificationResult(id, result.valid, checkedAt);
+  }
 
   return NextResponse.json(
     {

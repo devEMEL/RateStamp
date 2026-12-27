@@ -11,6 +11,7 @@ import {
   releaseAttestationSlot,
 } from "@/lib/rate-limit";
 import { generateStampId, saveStamp } from "@/lib/store";
+import { encodeStampToken } from "@/lib/token";
 import type { RateStampRecord } from "@/lib/types";
 import { validateAndCanonicalizeStampInput } from "@/lib/validation";
 
@@ -161,7 +162,8 @@ export async function POST(request: Request) {
     const requestOrigin = hostHeader ? `${protoHeader}://${hostHeader}` : "";
     const baseUrl = isLocalHost ? requestOrigin : configuredBaseUrl || requestOrigin;
 
-    const stampPath = `/stamps/${stampId}`;
+    const token = encodeStampToken(record);
+    const stampPath = `/stamps/${stampId}?d=${token}`;
     const stampUrl = baseUrl ? `${baseUrl}${stampPath}` : stampPath;
 
     return NextResponse.json(

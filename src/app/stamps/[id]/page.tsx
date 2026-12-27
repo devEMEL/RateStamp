@@ -5,21 +5,28 @@ import { StampInspector } from "@/components/StampInspector";
 import { TruthBoundaryNotice } from "@/components/TruthBoundaryNotice";
 import { getCurrencyName } from "@/lib/currencies";
 import { getStampById, isValidStampIdFormat, toPublicStampView } from "@/lib/store";
+import { decodeAndVerifyStampToken } from "@/lib/token";
 
 export const dynamic = "force-dynamic";
 
 export default async function PublicStampPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ d?: string }>;
 }) {
   const { id } = await params;
+  const { d } = await searchParams;
 
   if (!isValidStampIdFormat(id)) {
     notFound();
   }
 
-  const record = await getStampById(id);
+  let record = await getStampById(id);
+  if (!record && typeof d === "string" && d.length > 0) {
+    record = await decodeAndVerifyStampToken(d, id);
+  }
   if (!record) {
     notFound();
   }
